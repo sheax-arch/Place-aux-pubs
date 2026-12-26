@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="fr"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Place aux pubs</title>
+<meta name="claude:search" content="Une appli de pubs pour serveurs Discord, jeux Roblox, bots et réseaux sociaux. On fait défiler les pubs une par une, on en poste avec des crédits quotidiens et on ouvre les liens des autres pour gagner des crédits.">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700&family=Outfit:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+html{background:#2a0f5e}body{background:linear-gradient(160deg,#2a0f5e,#8b1e8f 55%,#ff6a3d);color:#fff;font:16px/1.4 Outfit,sans-serif}
+#app{height:100%;max-width:460px;margin:auto;display:flex;flex-direction:column;gap:10px;padding:12px}
+header{display:flex;justify-content:space-between;align-items:center}h1,h2{font-family:Unbounded,sans-serif;margin:0}h1{font-size:1.05rem}h2{font-size:1.15rem;overflow-wrap:anywhere}
+#cr{background:#ffd84d;color:#2a0f5e;font-weight:700;border-radius:99px;padding:4px 12px}
+section{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;overflow:auto}
+input,select,textarea,button{font:inherit;color:#fff;border:1px solid #fff5;background:#0003;border-radius:16px;padding:10px 14px;width:100%}
+option{color:#000}::placeholder{color:#fffc}textarea{resize:none}button{cursor:pointer;font-weight:700}button:disabled{opacity:.4}
+.go{background:#fff;color:#2a0f5e;border:0}.row{display:flex;gap:8px}
+.card{flex:1;min-height:200px;display:flex;flex-direction:column;justify-content:center;gap:12px;text-align:center;background:#ffffff1f;border:1px solid #fff4;border-radius:28px;padding:20px;overflow:auto;box-shadow:0 16px 40px #0005;overflow-wrap:anywhere}
+.card p{margin:0;white-space:pre-wrap}.ico{font-size:3rem}
+a{color:#ffd84d;font-weight:700}
+nav{display:flex;justify-content:space-around;background:#0004;border-radius:24px;padding:6px}
+nav button{width:auto;border:0;background:none;font-size:1.5rem;line-height:1.1;padding:6px 18px}nav small{display:block;font-size:.75rem}nav [aria-pressed=true]{background:#fff3}
+</style></head><body><div id="app">
+<header><h1>Place aux pubs</h1><span id="cr">⚡ …</span></header>
+<section id="s0"><input id="q" type="search" placeholder="🔍 Tu cherches quoi ?" aria-label="Chercher"><select id="filter" aria-label="Catégorie"><option value="">Toutes les catégories</option></select>
+<div class="card" id="card">Chargement…</div><div class="row"><button id="prev">◀ Avant</button><button id="next">Suivante ▶</button></div></section>
+<section id="s1" hidden><h2>Nouvelle pub (1 crédit)</h2><select id="cat" aria-label="Catégorie"></select>
+<input id="name" maxlength="40" placeholder="Nom" aria-label="Nom"><textarea id="text" maxlength="250" rows="4" placeholder="Ton texte de pub" aria-label="Texte"></textarea>
+<input id="link" type="url" maxlength="150" placeholder="https://ton-lien" aria-label="Lien"><button class="go" id="send" disabled>Publier</button>
+<small>Pas d’arnaque, de contenu pour adultes ni d’infos personnelles.</small></section>
+<section id="s2" hidden><h2>Mes pubs</h2><p id="info"></p><div class="card" id="mine"></div><div class="row"><button id="mn">Pub suivante</button><button id="del">Supprimer</button></div></section>
+<div id="msg" role="status"></div>
+<nav><button aria-pressed="true">🔥<small>Pubs</small></button><button aria-pressed="false">➕<small>Poster</small></button><button aria-pressed="false">👤<small>Moi</small></button></nav>
+</div>
+<script>
+const C={"🎮 Gaming":["Serveur Discord","Roblox","Fortnite","Valorant","Minecraft","Autres jeux"],"💬 Discord":["Bot","Serveur communautaire"],"📱 Réseaux sociaux":["TikTok","YouTube","Instagram","Snapchat","Twitch"],"✨ Autre":["Divers"]};
+const $=i=>document.getElementById(i),nav=[...document.querySelectorAll("nav button")];
+let db,uid,docs=[],i=0,j=0,busy=false,timer;
+const today=()=>new Date().toDateString();
+function me(){const d=docs.find(x=>x.id===uid)||{},n=d.day===today();return{items:d.items||(d.name?[{cat:d.cat,sub:d.sub,name:d.name,text:d.text,link:d.link,at:d.at}]:[]),day:today(),used:n?d.used||0:0,read:n?[...d.read||[]]:[]}}
+const credits=m=>3+Math.floor(m.read.length/5)-m.used;
+const progress=m=>(m.read.length%5)+"/5 liens vers 1 crédit";
+function el(t,x,c){const e=document.createElement(t);if(x)e.textContent=x;if(c)e.className=c;return e}
+function list(){const q=$("q").value.toLowerCase(),f=$("filter").value;
+return docs.flatMap(d=>(d.items||(d.name?[d]:[])).map(a=>({...a,owner:d.id,key:d.id+":"+a.at}))).filter(a=>(!f||a.cat+"|"+a.sub===f||a.cat===f)&&[a.name,a.text,a.cat,a.sub].join(" ").toLowerCase().includes(q)).sort((a,b)=>b.at-a.at)}
+function face(box,a){box.replaceChildren(el("div",String(a.cat).split(" ")[0],"ico"),el("h2",a.name),el("small",a.sub))}
+function show(){if(!db)return;clearInterval(timer);const l=list(),m=me(),box=$("card");i=(i+l.length)%(l.length||1);const a=l[i];
+if(!a)box.textContent="Aucune pub ici. Poste la première avec ➕ !";else{face(box,a);const b=el("button","👀 Voir la pub","go");b.onclick=()=>read(a);box.append(b,el("small",(i+1)+" / "+l.length))}
+$("cr").textContent="⚡ "+Math.max(0,credits(m))+" crédits";
+$("info").textContent="3 crédits offerts chaque jour. Ouvre les liens des pubs des autres : "+progress(m)+".";
+j%=m.items.length||1;const p=m.items[j];if(p){face($("mine"),p);$("mine").append(el("p",p.text))}else $("mine").textContent="Tu n’as pas encore de pub.";
+$("del").disabled=!p;$("send").disabled=busy||!uid}
+function read(a){clearInterval(timer);const box=$("card");face(box,a);box.append(el("p",a.text));
+if(/^https:\/\//i.test(a.link)){const l=el("a","Ouvrir le lien");l.href=a.link;l.target="_blank";l.rel="noopener noreferrer";const s=el("small",a.owner===uid?"":progress(me()));box.append(l,el("small",a.link),s);
+l.onclick=async()=>{const m=me();if(a.owner===uid||m.read.includes(a.key))return;m.read.push(a.key);if(await save(m,true)){s.textContent=m.read.length%5?progress(m):"+1 crédit gagné ⚡";$("cr").textContent="⚡ "+Math.max(0,credits(m))+" crédits"}}}}
+async function save(m,quiet){if(busy||!uid)return false;busy=true;try{await db.doc("ads/"+uid).set(m);const k=docs.findIndex(x=>x.id===uid),d={...m,id:uid};k<0?docs.push(d):docs[k]=d;return true}catch(e){$("msg").textContent="Impossible d’enregistrer. Ton compte n’a peut-être pas le droit d’écrire ici.";return false}finally{busy=false;if(!quiet)show()}}
+function tab(n){$("msg").textContent="";nav.forEach((b,k)=>{b.setAttribute("aria-pressed",k===n);$("s"+k).hidden=k!==n});show()}
+nav.forEach((b,k)=>b.onclick=()=>tab(k));
+for(const c in C){$("filter").append(new Option(c,c));for(const s of C[c]){$("cat").append(new Option(c+" : "+s,c+"|"+s));$("filter").append(new Option("— "+s,c+"|"+s))}}
+$("q").oninput=$("filter").onchange=()=>{i=0;show()};
+$("prev").onclick=()=>{i--;show()};$("next").onclick=()=>{i++;show()};$("mn").onclick=()=>{j++;show()};
+$("del").onclick=async()=>{const m=me();m.items.splice(j,1);await save(m)};
+$("send").onclick=async()=>{const m=me(),[cat,sub]=$("cat").value.split("|"),a={cat,sub,name:$("name").value.trim(),text:$("text").value.trim(),link:$("link").value.trim(),at:Date.now()},say=t=>$("msg").textContent=t;
+if(!a.name||!a.text||!/^https:\/\/\S+$/i.test(a.link))return say("Mets un nom, un texte et un lien en https://");
+if(credits(m)<1)return say("Plus de crédits : ouvre 5 liens de pubs ou reviens demain.");
+if(m.items.length>=10)return say("Maximum 10 pubs : supprimes-en une dans 👤.");
+m.items.push(a);m.used++;if(await save(m)){$("name").value=$("text").value=$("link").value="";i=0;tab(0)}};
+(async()=>{const fail=()=>$("card").textContent="Pubs indisponibles ici. Connecte-toi à Claude puis rouvre la page.";const t=setTimeout(fail,10000);
+try{const d=await window.claude?.use("db"),u=await window.claude?.use("user");if(!d||!u){clearTimeout(t);return fail()}uid=await u.id();
+d.collection("ads").onSnapshot(s=>{clearTimeout(t);db=d;const reading=$("card").querySelector("p");docs=s.docs.map(x=>({...x.data(),id:x.id}));if(!reading)show()},()=>{clearTimeout(t);fail()})}catch(e){clearTimeout(t);fail()}})();
+</script></body></html>
